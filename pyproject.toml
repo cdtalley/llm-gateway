@@ -19,7 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "ruff>=0.5"]
+dev = ["pytest>=9.2.0", "ruff>=0.5"]
 semantic = ["sentence-transformers>=2.7"]
 
 [project.scripts]
