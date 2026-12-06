@@ -71,7 +71,7 @@ A failed provider call releases its budget reservation and moves to the next can
 ```mermaid
 stateDiagram-v2
     [*] --> Closed
-    Closed --> Open: 5 consecutive failures,<br/>or at least 50% of the last 20 calls failed
+    Closed --> Open: 5 consecutive failures or half of the last 20 calls failed
     Open --> HalfOpen: recovery timer elapsed
     HalfOpen --> Closed: probe succeeds
     HalfOpen --> Open: probe fails
