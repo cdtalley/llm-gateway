@@ -87,7 +87,7 @@ stateDiagram-v2
 
 ## Results
 
-Everything below was produced by `make loadtest` on this repository's code. **All providers are deterministic mocks with configured latency, prices and failure rates, and the workload is synthetic.** The numbers describe how the gateway behaves. They say nothing about what a real vendor costs, how fast one answers, or how often one fails. Mock prices keep realistic ratios between tiers (small $0.15 / $0.60, medium $0.80 / $3.20, large $5 / $15 per million input / output tokens) but are not any vendor's price list.
+Everything below was produced by `python benchmarks/loadtest.py` on this repository's code. **All providers are deterministic mocks with configured latency, prices and failure rates, and the workload is synthetic.** The numbers describe how the gateway behaves. They say nothing about what a real vendor costs, how fast one answers, or how often one fails. Mock prices keep realistic ratios between tiers (small $0.15 / $0.60, medium $0.80 / $3.20, large $5 / $15 per million input / output tokens) but are not any vendor's price list.
 
 Measured on Python 3.13 on a shared 8-core machine that was running other heavy jobs at the same time, so absolute latencies are noisy and a rerun will differ in the decimals. Raw data: [`docs/loadtest_results.json`](docs/loadtest_results.json). Tables: [`docs/loadtest_report.md`](docs/loadtest_report.md).
 
@@ -177,7 +177,7 @@ After the error outage the faults were cleared. With a 5.0 s recovery timer, `mo
 
 ### PII redactor accuracy
 
-`make pii-eval` scores the redactor on 59 hand-labeled sentences (47 PII entities, 18 sentences with none). The set was written by the author of the rules, so **treat recall as optimistic**; it includes deliberately hard cases so the misses are visible.
+`python benchmarks/pii_eval.py` scores the redactor on 59 hand-labeled sentences (47 PII entities, 18 sentences with none). The set was written by the author of the rules, so **treat recall as optimistic**; it includes deliberately hard cases so the misses are visible.
 
 | Type group | Precision | Recall |
 |---|---:|---:|
@@ -249,9 +249,9 @@ curl -s localhost:8080/metrics | grep llm_gateway_fallbacks
 Run the load test and the redactor evaluation yourself:
 
 ```bash
-make loadtest      # about 8 minutes: writes docs/loadtest_results.json
+python benchmarks/loadtest.py --out docs      # about 8 minutes, or: make loadtest
 python benchmarks/report.py docs/loadtest_results.json > docs/loadtest_report.md
-make pii-eval
+python benchmarks/pii_eval.py                 # or: make pii-eval
 ```
 
 ### Request options
