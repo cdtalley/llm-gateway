@@ -1,0 +1,118 @@
+{
+  "sentences": 59,
+  "gold_entities": 47,
+  "negative_sentences": 18,
+  "overall": {
+    "tp": 40,
+    "fp": 2,
+    "fn": 7,
+    "precision": 0.952,
+    "recall": 0.851
+  },
+  "regex_types": {
+    "tp": 30,
+    "fp": 1,
+    "fn": 2,
+    "precision": 0.968,
+    "recall": 0.938
+  },
+  "ner_lite_types": {
+    "tp": 10,
+    "fp": 1,
+    "fn": 5,
+    "precision": 0.909,
+    "recall": 0.667
+  },
+  "per_type": {
+    "ADDRESS": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.75
+    },
+    "API_KEY": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "CREDIT_CARD": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "DOB": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "EMAIL": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "IPV4": {
+      "tp": 3,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.75,
+      "recall": 1.0
+    },
+    "ORG": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "PASSWORD": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "PERSON": {
+      "tp": 7,
+      "fp": 1,
+      "fn": 5,
+      "precision": 0.875,
+      "recall": 0.583
+    },
+    "PHONE": {
+      "tp": 7,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "SSN": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.75
+    }
+  },
+  "misses": [
+    "PERSON:'Rodrigo Alvarez' in 'Please forward this to Rodrigo Alvarez in finance.'",
+    "PERSON:'Oluwaseun' in 'Thanks again, Oluwaseun'",
+    "PERSON:'Zhang Wei' in 'The account belongs to Zhang Wei.'",
+    "PERSON:'Anika Patel' in 'Meeting notes from Takeshi Mori and Anika Patel'",
+    "PERSON:'Takeshi Mori' in 'Meeting notes from Takeshi Mori and Anika Patel'",
+    "SSN:'123 45 6789' in 'Her SSN 123 45 6789 is on the form'",
+    "ADDRESS:'12 rue de la Paix' in 'Send it to 12 rue de la Paix, Paris'"
+  ],
+  "false_positives": [
+    "PERSON:'Wei' in 'The account belongs to Zhang Wei.'",
+    "IPV4:'2.4.1.3' in 'We upgraded to version 2.4.1.3 last night.'"
+  ]
+}

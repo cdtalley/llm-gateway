@@ -1,0 +1,28 @@
+# A real OpenAI-compatible endpoint first, with a mock tier behind it as the fallback.
+# Point base_url and model at OpenAI, vLLM, Ollama, or any /chat/completions server.
+# Run with: UPSTREAM_API_KEY=... llm-gateway serve --config examples/with_upstream.toml
+admin_key = "change-me-admin"
+
+[[providers]]
+name = "upstream-chat"
+type = "openai_compatible"
+base_url = "http://localhost:11434/v1"
+api_key_env = "UPSTREAM_API_KEY"   # name of the environment variable that holds the key
+model = "llama3.1"
+quality = 0.80
+input_per_mtok = 0.0               # set to the endpoint's real prices for cost accounting
+output_per_mtok = 0.0
+latency_ms = 900
+
+[[providers]]
+name = "mock-fallback"
+quality = 0.70
+input_per_mtok = 0.50
+output_per_mtok = 1.50
+latency_ms = 200
+
+[[tenants]]
+name = "app"
+api_key = "sk-app-demo"
+budget_usd = 25.0
+default_policy = "quality"
