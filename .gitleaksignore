@@ -1,0 +1,7 @@
+# Intentional fake credentials used as PII-redaction test fixtures (not real secrets).
+benchmarks/pii_eval.py:github-pat:56
+benchmarks/pii_eval.py:github-pat:57
+benchmarks/pii_eval.py:generic-api-key:51
+tests/test_pii.py:jwt:41
+README.md:curl-auth-header:233
+README.md:curl-auth-header:243
