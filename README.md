@@ -7,8 +7,6 @@
 
 Put it between your applications and your model providers. Applications make one call to one URL. The gateway decides which model should answer, serves repeat questions from cache, strips personal data before anything leaves your network, enforces each team's spend and rate limits, and keeps answering when a provider falls over.
 
-Built by Drake Talley.
-
 ## The problem
 
 Teams that move LLM features from a demo to production hit three problems, usually in this order.
@@ -24,6 +22,12 @@ Teams that move LLM features from a demo to production hit three problems, usual
 - **Platform and ML engineering teams** that own the path from internal apps to model providers and need cost control, reliability and an audit trail in one place.
 - **Product teams in regulated or data-sensitive settings** (support, finance, health, HR) that must keep identifiers out of third-party prompts.
 - **Anyone running several LLM features with different budgets**, where one team's bad deploy must not drain another team's allowance.
+
+## Production context
+
+Drake Talley built RAG document search for Morgan Stanley (LangChain, GPT and BigQuery over millions of financial documents) and shipped PII redaction as part of a higher-education client's churn pipeline. This gateway is an open-source build around the same concerns: keeping personal data out of third-party prompts, controlling model cost, and surviving a provider outage.
+
+No client code or data is in this repository. Everything in [Results](#results-synthetic-data) comes from mock providers and synthetic load.
 
 ## What is in the box
 
@@ -85,7 +89,7 @@ stateDiagram-v2
 - **Budgets are reserved at worst case** (prompt plus `max_tokens` at the provider's price) and settled to the real cost after the call.
 - **Sampled requests are not cached.** Requests with `temperature` above 0.3 (configurable) bypass the cache, as does `"gateway": {"bypass_cache": true}`.
 
-## Results
+## Results (synthetic data)
 
 Everything below was produced by `python benchmarks/loadtest.py` on this repository's code. **All providers are deterministic mocks with configured latency, prices and failure rates, and the workload is synthetic.** The numbers describe how the gateway behaves. They say nothing about what a real vendor costs, how fast one answers, or how often one fails. Mock prices keep realistic ratios between tiers (small $0.15 / $0.60, medium $0.80 / $3.20, large $5 / $15 per million input / output tokens) but are not any vendor's price list.
 
@@ -339,4 +343,4 @@ The tests cover each component in isolation (PII detectors and false positives, 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. Built by [Drake Talley](https://github.com/cdtalley).
