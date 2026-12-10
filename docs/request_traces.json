@@ -1,0 +1,111 @@
+{
+  "note": "Deterministic gateway runs against mock providers (seeded). Numbers come from the gateway itself; prompts are from the synthetic workload.",
+  "seed": 42,
+  "scenarios": [
+    {
+      "id": "repeat",
+      "label": "Repeat question",
+      "note": "Same FAQ asked again (normalized). Exact cache hit; no provider call; cost is $0.",
+      "prompt": "how do i reset my password",
+      "primed_with": "How do I reset my password?",
+      "route": "mock-small",
+      "route_reason": "cache hit",
+      "cache_hit": true,
+      "cache_similarity": 1.0,
+      "cost_usd": 0.0,
+      "saved_usd": 8.625e-05,
+      "prompt_tokens": 7,
+      "completion_tokens": 142,
+      "redactions": {},
+      "attempts": [],
+      "fallbacks": 0,
+      "provider_saw": null,
+      "response_preview": "[mock-small] answer:33a5c8a6 and a grounded response is returned with steps details for your review the request was processed and a grounded response is returne"
+    },
+    {
+      "id": "new",
+      "label": "New question",
+      "note": "First ask of this FAQ. Cost policy routes to mock-small; cache miss.",
+      "prompt": "What are your business hours?",
+      "primed_with": null,
+      "route": "mock-small",
+      "route_reason": "cost policy, complexity 0.01, min quality 0.50",
+      "cache_hit": false,
+      "cache_similarity": null,
+      "cost_usd": 4.92e-05,
+      "saved_usd": 0.0,
+      "prompt_tokens": 8,
+      "completion_tokens": 80,
+      "redactions": {},
+      "attempts": [
+        {
+          "provider": "mock-small",
+          "outcome": "ok",
+          "detail": ""
+        }
+      ],
+      "fallbacks": 0,
+      "provider_saw": null,
+      "response_preview": "[mock-small] answer:3a7cef17 and a grounded response is returned with steps details for your review the request was processed and a grounded response is returne"
+    },
+    {
+      "id": "pii",
+      "label": "PII-bearing",
+      "note": "Email redacted before the provider and the cache. Provider saw a placeholder, not the raw address.",
+      "prompt": "Send the receipt for order 10012 to maria.4821@example.com",
+      "primed_with": null,
+      "route": "mock-small",
+      "route_reason": "cost policy, complexity 0.01, min quality 0.50",
+      "cache_hit": false,
+      "cache_similarity": null,
+      "cost_usd": 8.94e-05,
+      "saved_usd": 0.0,
+      "prompt_tokens": 12,
+      "completion_tokens": 146,
+      "redactions": {
+        "EMAIL": 1
+      },
+      "attempts": [
+        {
+          "provider": "mock-small",
+          "outcome": "ok",
+          "detail": ""
+        }
+      ],
+      "fallbacks": 0,
+      "provider_saw": "Send the receipt for order 10012 to [EMAIL_1]",
+      "response_preview": "[mock-small] answer:231f82d2 processed and a grounded response is returned with steps details for your review the request was processed and a grounded response "
+    },
+    {
+      "id": "provider_down",
+      "label": "Provider down",
+      "note": "mock-small always errors. Gateway falls back to the next provider on the cost-ordered chain.",
+      "prompt": "How do I cancel my subscription?",
+      "primed_with": null,
+      "route": "mock-medium",
+      "route_reason": "cost policy, complexity 0.01, min quality 0.50",
+      "cache_hit": false,
+      "cache_similarity": null,
+      "cost_usd": 0.0001536,
+      "saved_usd": 0.0,
+      "prompt_tokens": 8,
+      "completion_tokens": 46,
+      "redactions": {},
+      "attempts": [
+        {
+          "provider": "mock-small",
+          "outcome": "error",
+          "detail": "http_503"
+        },
+        {
+          "provider": "mock-medium",
+          "outcome": "ok",
+          "detail": ""
+        }
+      ],
+      "fallbacks": 1,
+      "provider_saw": null,
+      "response_preview": "[mock-medium] answer:57b801d6 grounded response is returned with steps details for your review the request was processed and a grounded response is returned wit"
+    }
+  ]
+}
