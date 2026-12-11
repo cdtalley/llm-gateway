@@ -1,8 +1,9 @@
 """Build the static demo page for llm-gateway into site/.
 
 Reads the committed output of `python benchmarks/loadtest.py` and `benchmarks/pii_eval.py`
-(docs/loadtest_results.json, docs/pii_eval.json). Standard library only, so it runs in a
-plain Vercel build container with no install step.
+(docs/loadtest_results.json, docs/pii_eval.json), plus docs/request_traces.json for the
+client-side request replay panel. Standard library only, so it runs in a plain Vercel
+build container with no install step.
 """
 import json
 import sys
@@ -14,6 +15,7 @@ from site_lib import (chart_card, code, flow, hbar, page, section, stats, table,
 ROOT = Path(__file__).resolve().parent.parent
 R = json.loads((ROOT / "docs/loadtest_results.json").read_text())
 P = json.loads((ROOT / "docs/pii_eval.json").read_text())
+TRACES = json.loads((ROOT / "docs/request_traces.json").read_text())
 SS = R["steady_state"]
 SAT = R["saturation_single_worker"]
 OUT = R["outage"]
@@ -22,6 +24,7 @@ SW = R["threshold_sweep"]
 PII = R["pii"]
 C = SS["cost_usd"]
 assert "Mock providers" in R["note"]
+assert {s["id"] for s in TRACES["scenarios"]} == {"repeat", "new", "pii", "provider_down"}
 
 hero = stats(
     [
@@ -120,6 +123,81 @@ lat_tbl = table(
     numeric=(1, 2),
 )
 
+replay_buttons = "".join(
+    f'<button type="button" data-id="{s["id"]}" aria-pressed="{"true" if i == 0 else "false"}">{s["label"]}</button>'
+    for i, s in enumerate(TRACES["scenarios"])
+)
+replay_panel = (
+    '<div class="replay" id="replay">'
+    "<p>Pick a request type. The panel shows the route, cache result, redaction and cost from a committed gateway run against mock providers. No API key and no server call.</p>"
+    f'<div class="opts" role="group" aria-label="Request type">{replay_buttons}</div>'
+    '<p class="sub" id="replay-note" style="margin:0 0 10px"></p>'
+    '<div class="prompt" id="replay-prompt"></div>'
+    '<dl id="replay-fields"></dl>'
+    "</div>"
+)
+
+_traces_json = json.dumps(TRACES, separators=(",", ":")).replace("</", "<\\/")
+replay_js = f"""
+<script type="application/json" id="replay-data">{_traces_json}</script>
+<script>
+(function () {{
+  var data = JSON.parse(document.getElementById("replay-data").textContent);
+  var byId = {{}};
+  data.scenarios.forEach(function (s) {{ byId[s.id] = s; }});
+  var note = document.getElementById("replay-note");
+  var promptEl = document.getElementById("replay-prompt");
+  var fields = document.getElementById("replay-fields");
+  var buttons = Array.prototype.slice.call(document.querySelectorAll("#replay .opts button"));
+
+  function money(v) {{
+    if (v === 0) return "$0";
+    var s = v.toFixed(8).replace(/0+$/, "").replace(/\\.$/, "");
+    return "$" + s;
+  }}
+  function esc(s) {{
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }}
+  function show(id) {{
+    var s = byId[id];
+    if (!s) return;
+    buttons.forEach(function (b) {{ b.setAttribute("aria-pressed", b.getAttribute("data-id") === id ? "true" : "false"); }});
+    note.textContent = s.note;
+    var promptText = s.prompt;
+    if (s.primed_with) promptText = "Primed with: " + s.primed_with + "\\nThen asked: " + s.prompt;
+    promptEl.textContent = promptText;
+    var cacheLabel = s.cache_hit
+      ? '<span class="ok">hit</span>' + (s.cache_similarity != null ? " (similarity " + s.cache_similarity + ")" : "")
+      : '<span class="warn">miss</span>';
+    var redaction = "none";
+    var keys = Object.keys(s.redactions || {{}});
+    if (keys.length) {{
+      redaction = keys.map(function (k) {{ return k + " × " + s.redactions[k]; }}).join(", ");
+      if (s.provider_saw) redaction += " — provider saw: " + s.provider_saw;
+    }}
+    var attempts = (s.attempts && s.attempts.length)
+      ? s.attempts.map(function (a) {{
+          var cls = a.outcome === "ok" ? "ok" : "bad";
+          return a.provider + ' <span class="' + cls + '">' + a.outcome + (a.detail ? " (" + a.detail + ")" : "") + "</span>";
+        }}).join(" → ")
+      : (s.cache_hit ? "none (served from cache)" : "—");
+    var cost = money(s.cost_usd);
+    if (s.saved_usd) cost += " (saved " + money(s.saved_usd) + ")";
+    fields.innerHTML =
+      "<dt>Route</dt><dd>" + esc(s.route) + " — " + esc(s.route_reason) + "</dd>" +
+      "<dt>Cache</dt><dd>" + cacheLabel + "</dd>" +
+      "<dt>Redaction</dt><dd>" + esc(redaction) + "</dd>" +
+      "<dt>Cost</dt><dd>" + esc(cost) + " · " + s.prompt_tokens + " prompt + " + s.completion_tokens + " completion tokens</dd>" +
+      "<dt>Attempts</dt><dd>" + attempts + "</dd>";
+  }}
+  buttons.forEach(function (b) {{
+    b.addEventListener("click", function () {{ show(b.getAttribute("data-id")); }});
+  }});
+  show(data.scenarios[0].id);
+}})();
+</script>
+"""
+
 body = ""
 body += section(
     "what",
@@ -130,6 +208,12 @@ body += section(
     "data leaving the network (prompts carry emails, phone numbers and names), and a single provider outage taking the feature down.</p>",
 )
 body += section("arch", "Architecture", arch, "Each request passes the same gates in the same order; the cache sits after redaction so nothing sensitive is stored or shared between tenants.")
+body += section(
+    "try",
+    "Try a request",
+    replay_panel,
+    "Four scenarios recorded from the gateway with mock providers. Numbers are copied from docs/request_traces.json.",
+)
 body += section(
     "results",
     "Results",
@@ -179,11 +263,12 @@ body += section(
 html_text = page(
     repo="llm-gateway",
     title="llm-gateway: routing, semantic cache, PII redaction and fallbacks",
-    tagline="One endpoint that routes, caches, redacts and fails over, with every claim measured.",
-    lede="A production-minded LLM gateway: model routing, a semantic cache, per-tenant budgets, PII redaction and circuit-breaker fallbacks behind one OpenAI-style endpoint. Benchmarked against mock providers on a synthetic workload.",
+    tagline="One OpenAI-style endpoint that routes, caches, redacts and fails over",
+    lede="An LLM gateway that sends easy requests to cheaper models, answers repeats from a semantic cache, redacts PII before prompts leave the network, enforces per-tenant budgets and rate limits, and falls back when a provider errors. Numbers below come from mock providers on a synthetic workload.",
     sections=body,
     desc="LLM gateway with routing, semantic cache, PII redaction and circuit-breaker fallbacks. Benchmarks on mock providers and synthetic data. By Drake Talley.",
     kicker="llm-gateway / live demo",
+    extra_body=replay_js,
 )
 write_site(ROOT / "site", html_text)
 print("wrote site/index.html", len(html_text), "bytes")
