@@ -52,7 +52,18 @@ button.btn{appearance:none}
 .btn-note{font:12px/1.3 var(--mono);color:var(--muted-2)}
 [hidden]{display:none!important}
 
-.proof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.client-story{margin:0 0 14px;padding:14px;background:var(--card);border:1px solid var(--border);border-radius:12px}
+.client-story .story-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline;justify-content:space-between;margin:0 0 10px}
+.client-story h2{font-size:15px;margin:0;letter-spacing:-.01em;font-weight:600}
+.client-story .illus{font:11px/1.3 var(--mono);color:var(--warn);border:1px solid #3d3420;background:#16130c;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.story-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.story-cell{background:#0a0c11;border:1px solid var(--border);border-radius:8px;padding:10px 11px;min-width:0}
+.story-cell .lbl{font:10.5px/1.2 var(--mono);color:var(--accent);letter-spacing:.03em;text-transform:uppercase;margin:0 0 6px}
+.story-cell p{margin:0;font-size:13px;line-height:1.4;color:#c9d2e4}
+.story-roles{margin:10px 0 0;font-size:12.5px;color:var(--muted);line-height:1.4}
+.story-roles strong{color:var(--fg);font-weight:550}
+
+.proof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
 .proof .chip{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;min-width:0}
 .proof .chip .metric{font:10.5px/1.2 var(--mono);color:var(--accent);letter-spacing:.03em;text-transform:uppercase;margin:0 0 4px}
 .proof .chip .v{font:20px/1.1 var(--mono);font-weight:600;letter-spacing:-.02em;color:var(--fg)}
@@ -174,6 +185,7 @@ footer{border-top:1px solid var(--border);padding:28px 0 44px;color:var(--muted)
 @media(max-width:900px){
   .demo-shell{grid-template-columns:1fr}
   .proof{grid-template-columns:1fr}
+  .story-grid{grid-template-columns:1fr}
   .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
   .charts{grid-template-columns:1fr}
   .step .step-detail{max-width:160px}
@@ -558,6 +570,28 @@ def make_og_png(title_lines=None, metric="99.0%", metric_label=None) -> bytes:
     return _png(W, H, rows)
 
 
+def client_story(*, situation: str, breaks: str, built: str, proof: str, roles: str) -> str:
+    """Illustrative client plot: situation → break → system → measured check."""
+    cells = [
+        ("The situation", situation),
+        ("What breaks", breaks),
+        ("What I built", built),
+        ("How you know it works", proof),
+    ]
+    grid = "".join(
+        f'<div class="story-cell"><div class="lbl">{esc(label)}</div><p>{esc(body)}</p></div>'
+        for label, body in cells
+    )
+    return (
+        '<aside class="client-story" id="client-story" aria-label="Illustrative client story">'
+        '<div class="story-head"><h2>Client story</h2>'
+        '<span class="illus">Illustrative scenario · not a named client</span></div>'
+        f'<div class="story-grid">{grid}</div>'
+        f'<p class="story-roles"><strong>Roles this maps to:</strong> {esc(roles)}</p>'
+        "</aside>"
+    )
+
+
 def proof_chips(items) -> str:
     """items: list of (metric_name, value, plain_meaning, source_note)."""
     parts = []
@@ -670,6 +704,7 @@ def page(
     sections,
     desc,
     kicker=None,
+    client_story_html="",
     proof_html="",
     demo_html="",
     extra_links=(),
@@ -699,12 +734,11 @@ def page(
 <style>{CSS}</style>{extra_head}</head>
 <body>
 <nav><div class="wrap"><a class="brand" href="{PORTFOLIO}">{AUTHOR}</a>
-<div class="l"><a href="#demo">Pipeline</a><a href="#results">Benchmarks</a><a href="#build">For your team</a><a href="{gh}">GitHub</a><a href="{PORTFOLIO}">draketalley.ai</a></div></div></nav>
+<div class="l"><a href="#client-story">Client story</a><a href="#demo">Pipeline</a><a href="#results">Benchmarks</a><a href="#build">For your team</a><a href="{gh}">GitHub</a><a href="{PORTFOLIO}">draketalley.ai</a></div></div></nav>
 <header class="hero"><div class="wrap">
 <div class="kicker">{esc(kicker or repo)}</div>
 <h1>{esc(tagline)}</h1>
 <p class="lede">{lede}</p>
-{proof_html}
 <div class="btns">
   <button type="button" class="btn p" id="run-demo">Run the demo</button>
   <button type="button" class="btn ghost" id="stop-demo" hidden>Stop</button>
@@ -715,6 +749,8 @@ def page(
 </div>
 </div></header>
 <main><div class="wrap">
+{client_story_html}
+{proof_html}
 <section id="demo" style="padding-top:14px">
 <h2 style="font-size:18px;margin-bottom:10px">Interactive gateway pipeline {pill("Simulated")}</h2>
 {demo_html}

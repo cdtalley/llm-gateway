@@ -563,8 +563,8 @@
       // Act 1 — PII (~5s)
       setProgress(6);
       setNarrator(
-        "1 / 3 · PII redaction before cache/provider",
-        "Prompt carries an email. Redact → route under cost policy → settle on mock-small."
+        "1 / 3 · Problem: PII leaves in the provider prompt",
+        "System: redact before cache/provider, then cost-route. Result should show a tag, not the raw email."
       );
       applyPreset("pii");
       await pause(450);
@@ -578,7 +578,7 @@
           " on mock-small."
       );
       setNarrator(
-        "1 / 3 · Done",
+        "1 / 3 · Result",
         "Plain meaning: identifiers are replaced with tags before the cache key or any vendor sees the prompt."
       );
       setProgress(34);
@@ -586,8 +586,8 @@
 
       // Act 2 — cache (~6s)
       setNarrator(
-        "2 / 3 · Semantic cache · miss then hit",
-        "Prime with a password-reset FAQ, then re-ask (normalized). Second call should be a cache hit at $0."
+        "2 / 3 · Problem: paying again for the same FAQ",
+        "System: semantic cache. Prime once, then re-ask normalized — second call should hit at $0."
       );
       markPreset("repeat");
       state.cache = Object.create(null);
@@ -616,7 +616,7 @@
           " · no provider call."
       );
       setNarrator(
-        "2 / 3 · Done",
+        "2 / 3 · Result",
         "Plain meaning: a repeated question is served from cache instead of calling a model again."
       );
       setProgress(68);
@@ -624,8 +624,8 @@
 
       // Act 3 — failover (~5s)
       setNarrator(
-        "3 / 3 · Circuit-breaker failover",
-        "Force mock-small 503. Ordered fallback should continue on the next healthy provider."
+        "3 / 3 · Problem: preferred provider returns 503",
+        "System: ordered fallback + breaker path. Force mock-small down; next healthy provider should answer."
       );
       applyPreset("failover");
       await pause(350);
@@ -646,7 +646,7 @@
           "."
       );
       setNarrator(
-        "3 / 3 · Done",
+        "3 / 3 · Result",
         "Plain meaning: when the preferred provider errors, the next healthy provider on the chain serves the request."
       );
       setProgress(94);
@@ -657,13 +657,13 @@
           ? ((100 * (state.session.baseline - state.session.spend)) / state.session.baseline).toFixed(0)
           : "0";
       setPayoff(
-        "<strong>Session complete (simulated).</strong> n=" +
+        "<strong>How you know (this session + committed synthetic run):</strong> n=" +
           state.session.requests +
           " · spend Δ vs always-large " +
           savePct +
           "% · cache hit rate " +
           ((100 * state.session.hits) / state.session.requests).toFixed(0) +
-          "%. Committed synthetic run: spend Δ " +
+          "%. Repo synthetic: spend Δ " +
           SS.cost_usd.total_saving_pct_vs_always_large.toFixed(1) +
           "%; outage success rate " +
           (OUT.no_fallback.success_rate * 100).toFixed(1) +
@@ -672,8 +672,8 @@
           "%."
       );
       setNarrator(
-        "Pipeline walkthrough complete",
-        "Scroll for benchmark tables (latency p50/p95, outage success rate, cache false-hit rate, PII precision/recall), then What I'd build for your team."
+        "Plot complete · problem → system → result",
+        "That is the client story on one request path. Scroll for benchmark tables, then What I'd build for your team."
       );
       setProgress(100);
     } catch (e) {
