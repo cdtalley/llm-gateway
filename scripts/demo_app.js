@@ -63,6 +63,7 @@
     before: document.getElementById("sim-before"),
     after: document.getElementById("sim-after"),
     narrator: document.getElementById("demo-narrator"),
+    narratorCard: document.getElementById("demo-narrator-card"),
     beat: document.getElementById("demo-beat"),
     payoff: document.getElementById("demo-payoff"),
     meterFill: document.getElementById("meter-fill"),
@@ -211,16 +212,26 @@
   }
 
   function setNarrator(title, body) {
+    if (els.narratorCard) els.narratorCard.hidden = false;
     if (els.beat) els.beat.textContent = title;
     if (els.narrator) els.narrator.textContent = body;
   }
 
   function setPayoff(html) {
-    if (els.payoff) els.payoff.innerHTML = html;
+    if (!els.payoff) return;
+    if (!html) {
+      els.payoff.innerHTML = "";
+      els.payoff.hidden = true;
+      return;
+    }
+    els.payoff.hidden = false;
+    els.payoff.innerHTML = html;
   }
 
   function setProgress(pct) {
+    var bar = els.storyProgress && els.storyProgress.parentElement;
     if (els.storyProgress) els.storyProgress.style.width = Math.max(0, Math.min(100, pct)) + "%";
+    if (bar) bar.setAttribute("data-active", pct > 0 ? "true" : "false");
   }
 
   function setStep(id, status, detail) {
@@ -298,9 +309,10 @@
     if (els.meterLabel)
       els.meterLabel.textContent =
         s.requests === 0
-          ? "Meaning: how much cheaper this session is than sending every prompt to mock-large."
-          : savedPct.toFixed(1) +
-            "% cheaper than always-large this session · " +
+          ? "spend Δ vs always-large: session cost relative to routing every miss to mock-large (mock $/MTok)."
+          : "spend Δ vs always-large " +
+            savedPct.toFixed(1) +
+            "% · " +
             money(s.spend) +
             " vs " +
             money(s.baseline);
@@ -339,10 +351,10 @@
         aPct.toFixed(1) +
         '%"></i></div><b>' +
         money(actual) +
-        '</b><em>what you paid</em></div>' +
+        '</b><em>settled</em></div>' +
         '<div class="cmp-row"><span>Same prompts → mock-large only</span><div class="cmp-track"><i class="base" style="width:100%"></i></div><b>' +
         money(s.baseline) +
-        "</b><em>baseline bill</em></div>";
+        "</b><em>always-large baseline</em></div>";
     }
   }
 
@@ -551,31 +563,31 @@
       // Act 1 — PII (~5s)
       setProgress(6);
       setNarrator(
-        "1 / 3 · Keep the email out of the provider",
-        "A support prompt includes a customer email. Watch redaction, then a cheap model answer."
+        "1 / 3 · PII redaction before cache/provider",
+        "Prompt carries an email. Redact → route under cost policy → settle on mock-small."
       );
       applyPreset("pii");
       await pause(450);
       setProgress(14);
       var r1 = await runPipeline(PRESETS.pii.prompt, { fast: true, outage: false });
       setPayoff(
-        "<strong>Payoff:</strong> provider saw <code>" +
+        "<strong>Result:</strong> provider input <code>" +
           esc(r1.providerSaw) +
-          "</code> — not the raw address. Cost " +
+          "</code> · settled " +
           money(r1.cost) +
           " on mock-small."
       );
       setNarrator(
         "1 / 3 · Done",
-        "Plain meaning: personal data is replaced with a tag before the cache or any vendor sees the prompt."
+        "Plain meaning: identifiers are replaced with tags before the cache key or any vendor sees the prompt."
       );
       setProgress(34);
       await pause(1100);
 
       // Act 2 — cache (~6s)
       setNarrator(
-        "2 / 3 · Don't pay twice for the same FAQ",
-        "Ask a password-reset question, then ask it again. The second call should cost $0."
+        "2 / 3 · Semantic cache · miss then hit",
+        "Prime with a password-reset FAQ, then re-ask (normalized). Second call should be a cache hit at $0."
       );
       markPreset("repeat");
       state.cache = Object.create(null);
@@ -585,11 +597,11 @@
       setProgress(42);
       var r2a = await runPipeline(PRESETS.repeat.prime, { fast: true, outage: false });
       setPayoff(
-        "<strong>First ask:</strong> cache miss · " +
+        "<strong>Miss:</strong> " +
           money(r2a.cost) +
           " on " +
           esc(r2a.served) +
-          ". Asking again…"
+          ". Replaying normalized prompt…"
       );
       await pause(700);
       els.prompt.value = PRESETS.repeat.prompt;
@@ -599,21 +611,21 @@
         throw new Error("expected cache hit on repeat ask, got " + r2b.kind);
       }
       setPayoff(
-        "<strong>Payoff:</strong> second ask was a cache hit at <code>$0</code> (saved " +
+        "<strong>Hit:</strong> cache hit · <code>$0</code> · avoided " +
           money(r2b.saved) +
-          "). Same answer, no provider call."
+          " · no provider call."
       );
       setNarrator(
         "2 / 3 · Done",
-        "Plain meaning: repeated questions are answered from memory instead of calling a model again."
+        "Plain meaning: a repeated question is served from cache instead of calling a model again."
       );
       setProgress(68);
       await pause(1100);
 
       // Act 3 — failover (~5s)
       setNarrator(
-        "3 / 3 · Survive a provider outage",
-        "mock-small is forced down. The gateway should fail over and still answer."
+        "3 / 3 · Circuit-breaker failover",
+        "Force mock-small 503. Ordered fallback should continue on the next healthy provider."
       );
       applyPreset("failover");
       await pause(350);
@@ -625,17 +637,17 @@
         })
         .join(" → ");
       setPayoff(
-        "<strong>Payoff:</strong> " +
+        "<strong>Failover:</strong> " +
           esc(chain) +
-          ". Answered by <code>" +
+          " · served by <code>" +
           esc(r3.served) +
-          "</code> for " +
+          "</code> · " +
           money(r3.cost) +
           "."
       );
       setNarrator(
         "3 / 3 · Done",
-        "Plain meaning: when the cheap provider errors, the next healthy provider serves the request."
+        "Plain meaning: when the preferred provider errors, the next healthy provider on the chain serves the request."
       );
       setProgress(94);
       await pause(900);
@@ -645,28 +657,28 @@
           ? ((100 * (state.session.baseline - state.session.spend)) / state.session.baseline).toFixed(0)
           : "0";
       setPayoff(
-        "<strong>Story complete (simulated).</strong> This session: " +
+        "<strong>Session complete (simulated).</strong> n=" +
           state.session.requests +
-          " requests · " +
+          " · spend Δ vs always-large " +
           savePct +
-          "% under always-large · " +
+          "% · cache hit rate " +
           ((100 * state.session.hits) / state.session.requests).toFixed(0) +
-          "% cache hits. Committed synthetic run on this repo: " +
+          "%. Committed synthetic run: spend Δ " +
           SS.cost_usd.total_saving_pct_vs_always_large.toFixed(1) +
-          "% lower spend; outage success " +
+          "%; outage success rate " +
           (OUT.no_fallback.success_rate * 100).toFixed(1) +
           "% → " +
           (OUT.fallback_and_breaker.success_rate * 100).toFixed(1) +
           "%."
       );
       setNarrator(
-        "Ready for your team",
-        "You just watched redaction, cache savings, and failover. Scroll for the committed numbers, then what Drake Talley would build for your team."
+        "Pipeline walkthrough complete",
+        "Scroll for benchmark tables (latency p50/p95, outage success rate, cache false-hit rate, PII precision/recall), then What I'd build for your team."
       );
       setProgress(100);
     } catch (e) {
       if (e && e.message === "aborted") {
-        setNarrator("Stopped", "Demo stopped. Press Run the demo to play the story again, or send a request yourself.");
+        setNarrator("Stopped", "Aborted. Run the demo again, or send a manual request from the controls below.");
         setProgress(0);
       } else {
         throw e;
@@ -691,21 +703,21 @@
       var text = els.prompt.value.trim();
       if (!text) return;
       setBusy(true);
-      setNarrator("Manual send", "Running one simulated request with the controls above.");
+      setNarrator("Manual /v1/chat/completions", "Simulated request with the selected policy and outage inject.");
       try {
         var r = await runPipeline(text, { fast: false });
         if (r.kind === "hit") {
-          setPayoff("<strong>Cache hit:</strong> answered at $0.");
+          setPayoff("<strong>cache hit</strong> · $0 · no provider call.");
         } else if (r.kind === "fail") {
-          setPayoff("<strong>Failed:</strong> no healthy provider left.");
+          setPayoff("<strong>502</strong> · no healthy provider remaining on the chain.");
         } else {
           setPayoff(
-            "<strong>Served by " +
+            "<strong>" +
               esc(r.served) +
-              "</strong> for " +
+              "</strong> · " +
               money(r.cost) +
               (Object.keys(r.redactions || {}).length
-                ? " · PII redacted before the provider."
+                ? " · PII redacted pre-provider."
                 : "") +
               "."
           );
@@ -738,16 +750,9 @@
     });
   }
 
-  // Initial idle state — do not auto-run; wait for Run the demo (clearer guided payoff).
+  // Idle: panels ready; CTA copy lives once next to the Run the demo button.
   applyPreset("pii");
   updateMetrics();
-  setNarrator(
-    "Press Run the demo",
-    "A guided story under 20 seconds: redact PII, serve a repeat from cache, then fail over when a provider is down. Fully simulated in your browser."
-  );
-  setPayoff(
-    "<strong>What you will see:</strong> before/after redaction, a live pipeline, a cost meter vs always-large, and failover when mock-small is down."
-  );
   setProgress(0);
 
   // Deep-link support

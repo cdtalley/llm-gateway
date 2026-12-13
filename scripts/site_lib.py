@@ -41,8 +41,8 @@ nav .brand{color:var(--fg);font-weight:600;letter-spacing:-.01em}
 header.hero{padding:12px 0 0}
 .kicker{font:11px/1.3 var(--mono);color:var(--accent);letter-spacing:.04em;text-transform:uppercase}
 .problem{font-size:13.5px;color:var(--muted);max-width:720px;margin:6px 0 0;line-height:1.4}
-h1{font-size:clamp(24px,3.8vw,34px);line-height:1.12;margin:6px 0 6px;letter-spacing:-.03em;font-weight:600;max-width:24ch}
-.lede{font-size:14.5px;color:#c4cad6;max-width:720px;margin:0 0 10px;line-height:1.45}
+h1{font-size:clamp(22px,3.4vw,32px);line-height:1.15;margin:6px 0 8px;letter-spacing:-.025em;font-weight:600;max-width:38ch}
+.lede{font-size:14.5px;color:#c4cad6;max-width:760px;margin:0 0 10px;line-height:1.45}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
 .btn{display:inline-block;padding:10px 16px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--fg);font-size:13.5px;background:var(--card);cursor:pointer;font-family:var(--font);font-weight:500}
 .btn.p{background:var(--accent-d);border-color:var(--accent-d);box-shadow:0 0 0 1px rgba(109,155,255,.2)}.btn:hover{border-color:var(--accent);color:#fff}
@@ -54,16 +54,20 @@ button.btn{appearance:none}
 
 .proof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}
 .proof .chip{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;min-width:0}
+.proof .chip .metric{font:10.5px/1.2 var(--mono);color:var(--accent);letter-spacing:.03em;text-transform:uppercase;margin:0 0 4px}
 .proof .chip .v{font:20px/1.1 var(--mono);font-weight:600;letter-spacing:-.02em;color:var(--fg)}
 .proof .chip .plain{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.3}
 .proof .chip .src{font:10px/1.2 var(--mono);color:var(--muted-2);margin-top:4px}
 
 .story-bar{height:3px;background:#12161f;border-radius:999px;overflow:hidden;margin:0 0 12px;border:1px solid var(--border)}
+.story-bar:not([data-active="true"]){display:none}
 .story-bar span{display:block;height:100%;width:0;background:var(--accent);transition:width .25s ease}
 .narrator-card{background:linear-gradient(180deg,#101522,#0e1118);border:1px solid #24304a;border-radius:12px;padding:12px 14px;margin:0 0 12px}
+.narrator-card[hidden],.payoff[hidden]{display:none!important}
 .narrator-card .beat{font:11.5px/1.2 var(--mono);color:var(--accent);letter-spacing:.03em;text-transform:uppercase;margin:0 0 4px}
 .narrator-card .line{margin:0;font-size:14.5px;color:var(--fg);line-height:1.4}
-.payoff{min-height:42px;font-size:13.5px;color:#c9d2e4;margin:0 0 12px;padding:10px 12px;border-left:2px solid var(--accent);background:var(--accent-dim);border-radius:0 8px 8px 0}
+.payoff{font-size:13.5px;color:#c9d2e4;margin:0 0 12px;padding:10px 12px;border-left:2px solid var(--accent);background:var(--accent-dim);border-radius:0 8px 8px 0}
+.payoff:empty{display:none}
 .payoff strong{color:#fff;font-weight:600}.payoff code{font-size:12px}
 
 /* Interactive console */
@@ -555,11 +559,12 @@ def make_og_png(title_lines=None, metric="99.0%", metric_label=None) -> bytes:
 
 
 def proof_chips(items) -> str:
-    """items: list of (value, plain_meaning, source_note)."""
+    """items: list of (metric_name, value, plain_meaning, source_note)."""
     parts = []
-    for value, plain, source in items:
+    for metric, value, plain, source in items:
         parts.append(
-            f'<div class="chip"><div class="v">{esc(str(value))}</div>'
+            f'<div class="chip"><div class="metric">{esc(metric)}</div>'
+            f'<div class="v">{esc(str(value))}</div>'
             f'<div class="plain">{esc(plain)}</div>'
             f'<div class="src">{esc(source)}</div></div>'
         )
@@ -568,13 +573,13 @@ def proof_chips(items) -> str:
 
 def interactive_shell() -> str:
     steps = [
-        ("intake", "Intake", "waiting"),
+        ("intake", "Request intake", "waiting"),
         ("pii", "PII redaction", "waiting"),
-        ("cache", "Semantic cache", "waiting"),
-        ("router", "Router", "waiting"),
-        ("budget", "Budget reserve", "waiting"),
-        ("provider", "Provider / failover", "waiting"),
-        ("settle", "Settle + restore", "waiting"),
+        ("cache", "Semantic cache lookup", "waiting"),
+        ("router", "Cost/quality router", "waiting"),
+        ("budget", "Budget reservation", "waiting"),
+        ("provider", "Provider attempt / failover", "waiting"),
+        ("settle", "Settle budget + restore PII", "waiting"),
     ]
     step_html = "".join(
         f'<div class="step" data-step="{sid}" data-status="idle">'
@@ -596,37 +601,37 @@ def interactive_shell() -> str:
     return f"""
 <div id="demo-root">
   <div class="story-bar" aria-hidden="true"><span id="story-progress"></span></div>
-  <div class="narrator-card" aria-live="polite">
-    <div class="beat" id="demo-beat">Press Run the demo</div>
-    <p class="line" id="demo-narrator">A 20-second guided story: redact PII, serve a repeat from cache, then fail over when a provider is down.</p>
+  <div class="narrator-card" id="demo-narrator-card" hidden aria-live="polite">
+    <div class="beat" id="demo-beat"></div>
+    <p class="line" id="demo-narrator"></p>
   </div>
-  <div class="payoff" id="demo-payoff" aria-live="polite"></div>
+  <div class="payoff" id="demo-payoff" hidden aria-live="polite"></div>
   <div class="demo-shell">
     <div class="panel">
-      <h3>Live request <span class="sim-badge">Simulated</span></h3>
+      <h3>POST /v1/chat/completions <span class="sim-badge">Simulated</span></h3>
       <div class="compare" aria-live="polite">
         <div class="box"><div class="lbl">Caller prompt</div><pre id="sim-before">—</pre></div>
-        <div class="box"><div class="lbl">After redaction · provider / cache see this</div><pre id="sim-after">—</pre></div>
+        <div class="box"><div class="lbl">Post-redaction prompt · cache key / provider input</div><pre id="sim-after">—</pre></div>
       </div>
       <div id="compare-bars" aria-live="polite"></div>
       <div class="meter">
         <div class="meter-track"><span id="meter-fill"></span></div>
-        <div class="meter-label" id="meter-label">Meaning: how much cheaper this session is than sending every prompt to mock-large.</div>
+        <div class="meter-label" id="meter-label">spend Δ vs always-large: session cost relative to routing every miss to mock-large (mock $/MTok).</div>
       </div>
       <div class="metrics" aria-live="polite">
-        <div class="metric"><div class="v" id="m-requests">0</div><div class="k">Requests</div><div class="plain">sends this session</div></div>
-        <div class="metric"><div class="v" id="m-hits">—</div><div class="k">Cache hit %</div><div class="plain">answered without a provider</div></div>
-        <div class="metric"><div class="v" id="m-spend">$0</div><div class="k">Session spend</div><div class="plain">mock prices</div></div>
-        <div class="metric"><div class="v" id="m-saved">$0</div><div class="k">vs always-large</div><div class="plain">money not spent</div></div>
-        <div class="metric"><div class="v" id="m-success">—</div><div class="k">Success %</div><div class="plain">requests that got an answer</div></div>
+        <div class="metric"><div class="v" id="m-requests">0</div><div class="k">n requests</div><div class="plain">session send count</div></div>
+        <div class="metric"><div class="v" id="m-hits">—</div><div class="k">cache hit rate</div><div class="plain">served without a provider call</div></div>
+        <div class="metric"><div class="v" id="m-spend">$0</div><div class="k">session spend</div><div class="plain">mock $/MTok settled</div></div>
+        <div class="metric"><div class="v" id="m-saved">$0</div><div class="k">Δ vs always-large</div><div class="plain">baseline − session spend</div></div>
+        <div class="metric"><div class="v" id="m-success">—</div><div class="k">success rate</div><div class="plain">non-5xx completions</div></div>
       </div>
       <div class="charts">
-        <div class="chart"><div class="ct">Cumulative spend</div><div id="chart-cost"></div><div class="plain">rising bill this session</div></div>
-        <div class="chart"><div class="ct">Cache hit rate</div><div id="chart-cache"></div><div class="plain">share served from memory</div></div>
-        <div class="chart"><div class="ct">Success rate</div><div id="chart-success"></div><div class="plain">share that returned OK</div></div>
+        <div class="chart"><div class="ct">Cumulative spend ($)</div><div id="chart-cost"></div><div class="plain">settled mock cost over sends</div></div>
+        <div class="chart"><div class="ct">Cache hit rate</div><div id="chart-cache"></div><div class="plain">hits / requests</div></div>
+        <div class="chart"><div class="ct">Success rate</div><div id="chart-success"></div><div class="plain">ok / requests</div></div>
       </div>
       <details class="manual-tools">
-        <summary>Try it yourself · presets &amp; controls</summary>
+        <summary>Manual request · policy, outage inject, presets</summary>
         <div class="presets" role="group" aria-label="Preset prompts">{preset_html}</div>
         <div class="controls">
           <label>Policy
@@ -648,7 +653,7 @@ def interactive_shell() -> str:
       </details>
     </div>
     <div class="panel">
-      <h3>Pipeline trace</h3>
+      <h3>Gateway pipeline</h3>
       <div class="pipeline" id="sim-steps">{step_html}</div>
     </div>
   </div>
@@ -665,7 +670,6 @@ def page(
     sections,
     desc,
     kicker=None,
-    problem=None,
     proof_html="",
     demo_html="",
     extra_links=(),
@@ -679,7 +683,6 @@ def page(
         '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         '<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">'
     )
-    problem_html = f'<p class="problem">{problem}</p>' if problem else ""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -696,10 +699,9 @@ def page(
 <style>{CSS}</style>{extra_head}</head>
 <body>
 <nav><div class="wrap"><a class="brand" href="{PORTFOLIO}">{AUTHOR}</a>
-<div class="l"><a href="#demo">Demo</a><a href="#results">Results</a><a href="#build">For your team</a><a href="{gh}">GitHub</a><a href="{PORTFOLIO}">draketalley.ai</a></div></div></nav>
+<div class="l"><a href="#demo">Pipeline</a><a href="#results">Benchmarks</a><a href="#build">For your team</a><a href="{gh}">GitHub</a><a href="{PORTFOLIO}">draketalley.ai</a></div></div></nav>
 <header class="hero"><div class="wrap">
 <div class="kicker">{esc(kicker or repo)}</div>
-{problem_html}
 <h1>{esc(tagline)}</h1>
 <p class="lede">{lede}</p>
 {proof_html}
@@ -713,9 +715,8 @@ def page(
 </div>
 </div></header>
 <main><div class="wrap">
-<section id="demo" style="padding-top:18px">
-<h2 style="font-size:18px">Watch it work {pill("Simulated")}</h2>
-<p class="sub" style="margin-bottom:10px">Press <strong>Run the demo</strong> above. In under 20 seconds you will see redaction, a $0 cache hit, and failover — or open the controls under the panels and send your own prompt.</p>
+<section id="demo" style="padding-top:14px">
+<h2 style="font-size:18px;margin-bottom:10px">Interactive gateway pipeline {pill("Simulated")}</h2>
 {demo_html}
 </section>
 {sections}
