@@ -44,28 +44,31 @@ assert {s["id"] for s in TRACES["scenarios"]} == {"repeat", "new", "pii", "provi
 # Keep social preview in sync with the live UI.
 (ROOT / "docs/og.png").write_bytes(
     make_og_png(
-        title_lines=["llm-gateway", "Watch routing, cache,", "PII redaction & failover"],
+        title_lines=["OpenAI-compatible LLM gateway", "cost routing · semantic cache", "PII redaction · failover"],
         metric=f'{C["total_saving_pct_vs_always_large"]:.1f}%',
-        metric_label="lower spend vs always-large · synthetic",
+        metric_label="spend Δ vs always-large · synthetic",
     )
 )
 
 proof = proof_chips(
     [
         (
+            "spend Δ vs always-large",
             f'{C["total_saving_pct_vs_always_large"]:.1f}%',
-            "Cheaper than sending every request to the large model — routing + cache on a repetitive support workload.",
-            "Synthetic · mock prices · 2,400 requests",
+            "Routing + semantic cache vs sending every request to mock-large on a repetitive support workload (mock $/MTok).",
+            "Synthetic · 2,400 requests",
         ),
         (
+            "cache hit rate",
             f'{SS["cache"]["hit_rate"]:.1%}',
-            f'Repeated questions answered from cache instead of calling a provider ({SS["cache"]["false_hits"]} wrong hits).',
-            "Synthetic · same workload",
+            f'Exact/semantic hits on the same workload; false hits (wrong intent served): {SS["cache"]["false_hits"]}.',
+            "Synthetic · threshold 0.88 + guards",
         ),
         (
+            "outage success rate",
             f'{OUT["no_fallback"]["success_rate"]:.1%} → {OUT["fallback_and_breaker"]["success_rate"]:.1%}',
-            "Requests that still got an answer during a provider outage: single attempt vs fallback + breaker.",
-            "Synthetic · 600 outage requests",
+            "Single-attempt vs ordered fallback + circuit breaker while mock providers inject failures.",
+            "Synthetic · 600 requests",
         ),
     ]
 )
@@ -74,23 +77,23 @@ hero = stats(
     [
         (
             f'{C["total_saving_pct_vs_always_large"]:.1f}%',
-            "lower spend vs always-large",
-            "Routing + cache on the synthetic support workload (mock prices).",
+            "spend Δ vs always-large",
+            "Routing + cache vs mock-large on the synthetic support workload (mock $/MTok).",
         ),
         (
             f'{SS["cache"]["hit_rate"]:.1%}',
             "cache hit rate",
-            f'{SS["cache"]["false_hits"]} wrong answers served on this repetitive workload.',
+            f'false hits (wrong intent): {SS["cache"]["false_hits"]}.',
         ),
         (
             f'{OUT["no_fallback"]["success_rate"]:.1%} → {OUT["fallback_and_breaker"]["success_rate"]:.1%}',
-            "outage success",
-            "Single attempt vs fallback + breaker when providers fail.",
+            "outage success rate",
+            "Single attempt vs fallback + breaker under injected provider faults.",
         ),
         (
             f'{SS["gateway_overhead_ms_miss"]["p50"]:.2f} ms',
-            "gateway overhead p50",
-            "Extra time the gateway adds on a cache miss, before provider latency.",
+            "gateway overhead p50 (miss)",
+            "Gateway time on a cache miss, excluding mock provider latency.",
         ),
     ]
 )
@@ -273,13 +276,13 @@ body += section(
 )
 body += section(
     "arch",
-    "Architecture",
+    "Request path architecture",
     arch,
-    "Each request passes the same gates in the same order; the cache sits after redaction so nothing sensitive is stored or shared between tenants.",
+    "Every request hits the same ordered gates; the semantic cache sits after PII redaction so cache keys never hold raw identifiers.",
 )
 body += section(
     "results",
-    "Results",
+    "Benchmark results (synthetic)",
     hero
     + "<p>All providers are deterministic mocks with configured latency, prices and failure rates, and the workload is "
     "synthetic: 2,400 support-style prompts from 172 intents, "
@@ -287,55 +290,52 @@ body += section(
     "savings are what a repetitive support workload earns; a workload with few repeats earns far less. Mock prices keep "
     "realistic tier ratios but are not any vendor's price list.</p>"
     + chart_card(
-        "Spend for the 2,400-request workload (mock prices)",
+        "Spend ($) · 2,400-request workload · mock $/MTok",
         cost_svg,
-        f'Meaning: actual spend after routing + cache. The cache removed {C["cache_saving_pct"]}% of routed spend; '
-        f'routing alone cut miss cost by {C["routing_saving_pct_on_misses"]}% vs always-large.',
+        f'spend Δ: cache removed {C["cache_saving_pct"]}% of routed spend; routing alone cut miss cost by '
+        f'{C["routing_saving_pct_on_misses"]}% vs always-large.',
     )
     + lat_tbl
-    + f'<p>Saturation, one worker with 32 concurrent clients: {SAT["throughput_rps"]} req/s '
-    f'(meaning: how many requests one process handled), p50 {SAT["latency_ms"]["p50"]:.0f} ms, p95 '
-    f'{SAT["latency_ms"]["p95"]:.0f} ms, {SAT["success_rate"]:.0%} success.</p>'
-    + "<h3>Provider outage</h3>"
-    + "<p>mock-small always errors, mock-medium errors 30% of calls, mock-large 5%. The cache is bypassed so every "
-    "request reaches a provider. 600 requests.</p>"
+    + f'<p>Saturation (1 worker, 32 concurrent clients): throughput {SAT["throughput_rps"]} req/s; '
+    f'latency p50 {SAT["latency_ms"]["p50"]:.0f} ms / p95 {SAT["latency_ms"]["p95"]:.0f} ms; '
+    f'success rate {SAT["success_rate"]:.0%}.</p>'
+    + "<h3>Provider outage · success rate</h3>"
+    + "<p>Injected failure rates: mock-small 1.0, mock-medium 0.3, mock-large 0.05. Cache bypassed. 600 requests.</p>"
     + chart_card(
-        "Request success rate during the outage",
+        "Outage success rate by gateway config",
         outage_svg,
-        "Meaning: share of requests that still received an answer while providers were failing.",
+        "Fraction of requests that completed with a provider answer under injected faults.",
     )
     + out_tbl
-    + "<h3>Provider hang</h3>"
-    + f'<p>{HUNG["injected"]}. 300 requests. Meaning: without a breaker every request waits out the timeout '
-    f'(p50 {hnb["latency_ms_p50"]:.0f} ms); with it p50 is {hf["latency_ms_p50"]:.0f} ms.</p>'
+    + "<h3>Provider hang · latency p50 / p95</h3>"
+    + f'<p>{HUNG["injected"]}. 300 requests. Without a breaker, p50 waits out the timeout '
+    f'({hnb["latency_ms_p50"]:.0f} ms); with breaker, p50 is {hf["latency_ms_p50"]:.0f} ms.</p>'
     + hung_tbl
-    + f'<p>Recovery: with a {R["recovery"]["breaker_recovery_s_configured"]} s timer, mock-small was serving traffic '
-    f'again {R["recovery"]["seconds_until_mock_small_served_again"]} s after the faults cleared.</p>'
-    + "<h3>Cache threshold sweep</h3>"
-    + "<p>The same 2,400 prompts replayed in process. A hit is wrong when the answer it returned was produced for a "
-    "different intent.</p>"
+    + f'<p>Breaker recovery: configured {R["recovery"]["breaker_recovery_s_configured"]} s; mock-small served again '
+    f'{R["recovery"]["seconds_until_mock_small_served_again"]} s after faults cleared.</p>'
+    + "<h3>Cache threshold sweep · hit rate / false-hit rate</h3>"
+    + "<p>Same 2,400 prompts in-process. A false hit returns an answer produced for a different intent.</p>"
     + sweep_tbl
-    + "<p>With the number and negation guards on, no wrong answer was served at any threshold. With them off at 0.88, "
-    "6.4% of hits answered a different question; at 0.7 it was 19.4%.</p>"
-    + "<h3>PII</h3>"
-    + f'<p>{PII["prompts_with_pii"]} of 2,400 prompts carried PII ({PII["distinct_pii_values_sent"]} distinct emails, '
-    f'phone numbers and names). The gateway redacted {PII["entities_redacted"]} entities. '
-    f'Meaning: those raw values appeared <strong>{PII["occurrences_found_in_server_logs"]}</strong> times in server '
-    f'logs ({PII["request_log_lines"]:,} lines) and <strong>{PII["occurrences_found_in_metrics"]}</strong> times in '
-    "/metrics.</p>"
+    + "<p>With number/negation guards on: false-hit rate 0% at every threshold. Guards off at 0.88: 6.4% of hits wrong; "
+    "at 0.7: 19.4%.</p>"
+    + "<h3>PII redaction · precision / recall</h3>"
+    + f'<p>{PII["prompts_with_pii"]} / 2,400 prompts carried PII ({PII["distinct_pii_values_sent"]} distinct values). '
+    f'Entities redacted: {PII["entities_redacted"]}. Raw-value occurrences in server logs '
+    f'({PII["request_log_lines"]:,} lines): <strong>{PII["occurrences_found_in_server_logs"]}</strong>; in /metrics: '
+    f'<strong>{PII["occurrences_found_in_metrics"]}</strong>.</p>'
     + pii_tbl
-    + f'<p>Scored on {P["sentences"]} hand-labeled sentences ({P["gold_entities"]} entities). The set was written by '
-    "the author of the rules, so recall is optimistic. The misses are listed rather than hidden:</p>"
+    + f'<p>Scored on {P["sentences"]} hand-labeled sentences ({P["gold_entities"]} entities). Author-written set → '
+    "optimistic recall. Misses listed:</p>"
     + f'<ul class="tight">{misses}</ul>'
-    + "<p>For free-text names in high-stakes data, a trained NER model belongs behind the same interface; NER-lite is "
-    "not a safety guarantee.</p>",
-    "Everything here comes from the repo's own benchmark scripts, run on one shared 8-core machine, so absolute "
-    "latencies are noisy. The numbers describe the gateway, not any vendor.",
+    + "<p>For free-text names in high-stakes data, put a trained NER behind the same interface; NER-lite is not a "
+    "safety guarantee.</p>",
+    "From the repo's benchmark scripts on one shared 8-core machine; absolute latencies are noisy. Numbers describe "
+    "the gateway, not a vendor.",
     synthetic=True,
 )
 body += section(
     "run",
-    "Run the code",
+    "Reproduce locally",
     code(
         "git clone https://github.com/cdtalley/llm-gateway.git\n"
         "cd llm-gateway\n"
@@ -351,19 +351,17 @@ body += section(
     "build",
     "What I'd build for your team",
     '<div class="build-for">'
-    "<article><h3>One control plane for model spend</h3><p>Put internal apps behind a single OpenAI-style endpoint. "
-    "Route easy traffic to cheaper tiers, cache repeats, and enforce a hard per-team spend cap so one job cannot drain "
-    "another team's budget. The committed synthetic run cut spend 99.0% vs always-large on a repetitive support workload "
-    "(mock prices).</p></article>"
-    "<article><h3>PII stopped before the provider</h3><p>Redact emails, phones, cards and keys in process before the "
-    "cache or any third party sees the prompt; restore values only for the caller. On the synthetic loadtest, "
-    f'{PII["entities_redacted"]} entities were redacted and those values appeared '
-    f'{PII["occurrences_found_in_server_logs"]} times in server logs and {PII["occurrences_found_in_metrics"]} times in '
-    "/metrics.</p></article>"
-    "<article><h3>Failover you can measure</h3><p>Per-provider breakers and ordered fallbacks keep answering when a "
-    f'vendor returns 5xx or hangs. In the synthetic outage, success moved from {nf["success_rate"]:.1%} with a single '
-    f'attempt to {fb["success_rate"]:.1%} with fallback + breaker; a hung provider\'s p50 fell from '
-    f'{hnb["latency_ms_p50"]:.0f} ms without a breaker to {hf["latency_ms_p50"]:.0f} ms with one.</p></article>'
+    "<article><h3>Tenant-scoped cost routing + spend caps</h3><p>One OpenAI-compatible endpoint in front of internal "
+    "apps. Cost/quality/balanced routing, semantic cache, and a hard per-tenant budget with worst-case reservation. "
+    "Committed synthetic run: 99.0% spend Δ vs always-large on a repetitive support workload (mock $/MTok).</p></article>"
+    "<article><h3>Pre-provider PII redaction + response restore</h3><p>Regex + NER-lite redaction before cache and "
+    "providers; restore only for the caller. Synthetic loadtest: "
+    f'{PII["entities_redacted"]} entities redacted; raw values in server logs '
+    f'{PII["occurrences_found_in_server_logs"]}, in /metrics {PII["occurrences_found_in_metrics"]}.</p></article>'
+    "<article><h3>Circuit-breaker failover across providers</h3><p>Per-provider breakers, ordered fallbacks, "
+    f'per-attempt timeouts. Synthetic outage: success rate {nf["success_rate"]:.1%} → {fb["success_rate"]:.1%} with '
+    f'fallback + breaker; hung-provider latency p50 {hnb["latency_ms_p50"]:.0f} ms → {hf["latency_ms_p50"]:.0f} ms.</p>'
+    "</article>"
     "</div>"
     "<p>Drake Talley built RAG document search for Morgan Stanley and shipped PII redaction in a higher-education churn "
     "pipeline. This gateway is the open-source pattern around those same production constraints: cost, data leaving the "
@@ -376,18 +374,17 @@ body += section(
 
 html_text = page(
     repo="llm-gateway",
-    title="llm-gateway: cut LLM spend, redact PII, survive outages",
-    tagline="One endpoint that cuts spend, strips PII, and survives outages",
-    problem="AI features get expensive, leak customer data into prompts, and go down when a vendor fails.",
-    lede="This gateway sits in front of your model providers: cheap models for easy asks, cache for repeats, redaction "
-    "before anything leaves your network, and failover when a provider errors. Press Run the demo — under 20 seconds, "
-    "no API key. Numbers below are from mock providers on synthetic load.",
+    title="OpenAI-compatible LLM gateway: cost routing, semantic cache, PII redaction, provider failover",
+    tagline="OpenAI-compatible LLM gateway: cost routing, semantic cache, PII redaction, provider failover",
+    lede="Sits in front of model providers: routes by cost/quality, serves repeats from a semantic cache, redacts PII "
+    "before anything leaves the network, and fails over when a provider errors. Numbers below are from mock providers "
+    "on synthetic load.",
     proof_html=proof,
     demo_html=interactive_shell(),
     sections=body,
-    desc="Interactive LLM gateway demo by Drake Talley: cost routing, semantic cache, PII redaction and failover. "
-    "Guided browser simulation plus committed synthetic benchmarks.",
-    kicker="llm-gateway · by Drake Talley",
+    desc="OpenAI-compatible LLM gateway by Drake Talley: cost routing, semantic cache, PII redaction, circuit-breaker "
+    "failover. Interactive browser simulation plus committed synthetic benchmarks.",
+    kicker="llm-gateway · Drake Talley",
     extra_body=extra_body,
 )
 write_site(ROOT / "site", html_text, assets=[ROOT / "scripts" / "demo_app.js"])
