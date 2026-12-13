@@ -199,6 +199,7 @@ replay_js = f"""
 """
 
 body = ""
+body += section("plain", "In plain language", "<p>Companies that add AI features pay for every request, depend on outside AI providers that sometimes fail, and risk pasting customer data into prompts. This project sits in front of the providers: it sends easy questions to cheaper models, reuses answers to repeated questions, removes personal data before it leaves, and switches providers when one fails. On simulated providers with made-up prices, spend was 99.0% lower than sending everything to the large model, and requests succeeded 98.7% of the time during an outage instead of 8.2%. The savings come from a deliberately repetitive workload, so a real workload would save less.</p>")
 body += section(
     "what",
     "What it does",

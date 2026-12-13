@@ -2,12 +2,18 @@
 
 **[Live demo: https://llm-gateway-dusky.vercel.app](https://llm-gateway-dusky.vercel.app)** (results from this repo's committed synthetic-data run)
 
+[![Live demo page: top of the page, desktop](docs/demo-screenshot.png)](https://llm-gateway-dusky.vercel.app)
+
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 **A production-minded LLM gateway: model routing, a semantic cache, per-tenant budgets, PII redaction and circuit-breaker fallbacks behind one OpenAI-style endpoint.**
 
 Put it between your applications and your model providers. Applications make one call to one URL. The gateway decides which model should answer, serves repeat questions from cache, strips personal data before anything leaves your network, enforces each team's spend and rate limits, and keeps answering when a provider falls over.
+
+## In plain language
+
+Companies that add AI features pay for every request, depend on outside AI providers that sometimes fail, and risk pasting customer data into prompts. This project sits in front of the providers: it sends easy questions to cheaper models, reuses answers to repeated questions, removes personal data before it leaves, and switches providers when one fails. On simulated providers with made-up prices, spend was 99.0% lower than sending everything to the large model, and requests succeeded 98.7% of the time during an outage instead of 8.2%. The savings come from a deliberately repetitive workload, so a real workload would save less.
 
 ## The problem
 
