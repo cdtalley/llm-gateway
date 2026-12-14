@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from site_lib import (  # noqa: E402
     chart_card,
+    client_story,
     code,
     flow,
     hbar,
@@ -372,6 +373,28 @@ body += section(
     '<a class="btn ghost" href="#demo">Run the demo again</a></p>',
 )
 
+story = client_story(
+    situation=(
+        "A company with about ten product teams calling LLM APIs wants one shared OpenAI-compatible endpoint, "
+        "so every app does not wire its own provider path."
+    ),
+    breaks=(
+        "Spend climbs when every request goes to the largest model and the same FAQs are answered thousands of times; "
+        "customer emails leave in provider prompts; one provider 5xx takes the feature down."
+    ),
+    built=(
+        "Drake Talley built an OpenAI-compatible LLM gateway with cost routing, a semantic cache, PII redaction, "
+        "per-tenant budgets, and circuit-breaker failover."
+    ),
+    proof=(
+        f"On this repo's synthetic mock-provider run: spend Δ vs always-large {C['total_saving_pct_vs_always_large']:.1f}%; "
+        f"cache hit rate {SS['cache']['hit_rate']:.1%} with {SS['cache']['false_hits']} false hits; "
+        f"outage success rate {OUT['no_fallback']['success_rate']:.1%} → "
+        f"{OUT['fallback_and_breaker']['success_rate']:.1%} with fallback + breaker."
+    ),
+    roles="Forward Deployed Engineer, AI Engineer, ML Engineer, Platform Engineer, Data Scientist",
+)
+
 html_text = page(
     repo="llm-gateway",
     title="OpenAI-compatible LLM gateway: cost routing, semantic cache, PII redaction, provider failover",
@@ -379,6 +402,7 @@ html_text = page(
     lede="Sits in front of model providers: routes by cost/quality, serves repeats from a semantic cache, redacts PII "
     "before anything leaves the network, and fails over when a provider errors. Numbers below are from mock providers "
     "on synthetic load.",
+    client_story_html=story,
     proof_html=proof,
     demo_html=interactive_shell(),
     sections=body,

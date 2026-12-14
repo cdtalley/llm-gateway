@@ -11,6 +11,15 @@
 
 Put it between your applications and your model providers. Applications make one call to one URL. The gateway decides which model should answer, serves repeat questions from cache, strips personal data before anything leaves your network, enforces each team's spend and rate limits, and keeps answering when a provider falls over.
 
+### Client story (illustrative scenario · not a named client)
+
+1. **The situation:** A company with about ten product teams calling LLM APIs wants one shared OpenAI-compatible endpoint, so every app does not wire its own provider path.
+2. **What breaks:** Spend climbs when every request goes to the largest model and the same FAQs are answered thousands of times; customer emails leave in provider prompts; one provider 5xx takes the feature down.
+3. **What I built:** Drake Talley built an OpenAI-compatible LLM gateway with cost routing, a semantic cache, PII redaction, per-tenant budgets, and circuit-breaker failover.
+4. **How you know it works:** On this repo's synthetic mock-provider run: spend Δ vs always-large 99.0%; cache hit rate 83.8% with 0 false hits; outage success rate 8.2% → 98.7% with fallback + breaker.
+
+**Roles this maps to:** Forward Deployed Engineer, AI Engineer, ML Engineer, Platform Engineer, Data Scientist.
+
 ## In plain language
 
 Companies that add AI features pay for every request, depend on outside AI providers that sometimes fail, and risk pasting customer data into prompts. This project sits in front of the providers: it sends easy questions to cheaper models, reuses answers to repeated questions, removes personal data before it leaves, and switches providers when one fails. On simulated providers with made-up prices, spend was 99.0% lower than sending everything to the large model, and requests succeeded 98.7% of the time during an outage instead of 8.2%. The savings come from a deliberately repetitive workload, so a real workload would save less.
